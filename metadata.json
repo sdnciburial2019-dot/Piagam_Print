@@ -1,0 +1,6 @@
+{
+  "name": "PiagamPrint",
+  "description": "Aplikasi cetak cepat dan presisi untuk mencetak teks overlay di atas blangko piagam atau sertifikat fisik.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
