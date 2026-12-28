@@ -6,6 +6,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Save,
   Trash2,
   Unlink,
   X,
@@ -30,6 +31,7 @@ interface BatchDataModalProps {
   onSyncNow: () => Promise<void>;
   onUpdateSheetSync: (patch: Partial<SheetSyncConfig>) => void;
   onDisconnectSpreadsheet: () => void;
+  onSaveData: () => void;
   onClose: () => void;
   onNotify: (msg: string, tone: 'info' | 'success' | 'warning' | 'error') => void;
 }
@@ -50,6 +52,7 @@ export function BatchDataModal({
   onSyncNow,
   onUpdateSheetSync,
   onDisconnectSpreadsheet,
+  onSaveData,
   onClose,
   onNotify,
 }: BatchDataModalProps) {
@@ -504,13 +507,23 @@ export function BatchDataModal({
             <span>Tambah Baris Penerima</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="clay-btn-primary px-5 py-2 rounded-xl text-xs font-semibold text-white"
-          >
-            Selesai
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onSaveData}
+              className="clay-btn px-4 py-2 rounded-xl text-xs font-semibold text-cyan-200 flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Simpan Data</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="clay-btn-primary px-5 py-2 rounded-xl text-xs font-semibold text-white whitespace-nowrap"
+            >
+              Selesai
+            </button>
+          </div>
         </div>
       </div>
     </div>

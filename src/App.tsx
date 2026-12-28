@@ -648,6 +648,40 @@ export default function App() {
     void saveBackgroundAsset(background);
   }, [background]);
 
+  const handleSaveDataNow = useCallback(() => {
+    savePersistedWorkspace({
+      layout,
+      layers,
+      batchData,
+      activeRowIndex,
+    });
+    if (bgHydratedRef.current) {
+      void saveBackgroundAsset(background);
+    }
+    try {
+      const currentSheet = sheetSyncRef.current;
+      if (currentSheet) {
+        localStorage.setItem(
+          SHEET_META_KEY,
+          JSON.stringify({
+            spreadsheetId: currentSheet.spreadsheetId,
+            spreadsheetUrl: currentSheet.spreadsheetUrl,
+            spreadsheetTitle: currentSheet.spreadsheetTitle,
+            sheetTitle: currentSheet.sheetTitle,
+            tabs: currentSheet.tabs,
+            autoSync: currentSheet.autoSync,
+            intervalSec: currentSheet.intervalSec,
+            lastSyncedAt: currentSheet.lastSyncedAt,
+            linkedEmail: currentSheet.linkedEmail ?? null,
+          })
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+    notify('Data & koneksi berhasil disimpan di browser.', 'success');
+  }, [layout, layers, batchData, activeRowIndex, background, notify]);
+
   // Persist non-secret Google Sheets metadata (never OAuth tokens)
   useEffect(() => {
     try {
@@ -1128,6 +1162,7 @@ export default function App() {
             handleExportPdf(batchData.rows.length > 1 ? 'all' : 'current')
           }
           onOpenPresets={() => setShowPresetModal(true)}
+          onSaveData={handleSaveDataNow}
         />
       </main>
 
@@ -1165,6 +1200,7 @@ export default function App() {
           onSyncNow={handleSyncNow}
           onUpdateSheetSync={handleUpdateSheetSync}
           onDisconnectSpreadsheet={handleDisconnectSpreadsheet}
+          onSaveData={handleSaveDataNow}
           onClose={() => setShowBatchModal(false)}
           onNotify={notify}
         />

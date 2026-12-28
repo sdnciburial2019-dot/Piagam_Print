@@ -51,6 +51,7 @@ interface RightInspectorProps {
   onOpenPrintPreview: () => void;
   onExportPdf: () => void;
   onOpenPresets: () => void;
+  onSaveData: () => void;
 }
 
 const COLOR_SWATCHES = ['#0f172a', '#1e3a8a', '#7c2d12', '#14532d', '#854d0e', '#334155', '#000000'];
@@ -76,6 +77,7 @@ export function RightInspector({
   onOpenPrintPreview,
   onExportPdf,
   onOpenPresets,
+  onSaveData,
 }: RightInspectorProps) {
   const [activeTab, setActiveTab] = useState<'props' | 'layout'>('props');
   const fontInputRef = useRef<HTMLInputElement>(null);
@@ -539,6 +541,15 @@ export function RightInspector({
             <span>Simpan Preset</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onSaveData}
+          className="clay-btn w-full py-2 px-3 rounded-xl text-xs font-semibold text-emerald-200 flex items-center justify-center gap-1.5 whitespace-nowrap"
+        >
+          <Save className="w-3.5 h-3.5" />
+          <span>Simpan Data</span>
+        </button>
       </div>
     </aside>
   );
