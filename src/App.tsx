@@ -46,6 +46,14 @@ import {
   SheetsAuthError,
 } from './utils/googleSheets';
 import { detectInstalledSystemFonts } from './utils/fontScanner';
+import {
+  loadAllCustomFonts,
+  loadBackgroundAsset,
+  loadPersistedWorkspace,
+  saveBackgroundAsset,
+  saveCustomFont,
+  savePersistedWorkspace,
+} from './utils/workspaceStore';
 import { round2 } from './utils/geometry';
 
 const SHEET_META_KEY = 'piagamprint_sheet_meta_v1';
@@ -81,15 +89,37 @@ function cloneLayers(list: OverlayLayer[]): OverlayLayer[] {
 }
 
 export default function App() {
-  const [layout, setLayout] = useState<LayoutSettings>(DEFAULT_LAYOUT);
+  const initialSavedRef = useRef(loadPersistedWorkspace());
+  const savedBatch =
+    initialSavedRef.current?.batchData &&
+    Array.isArray(initialSavedRef.current.batchData.columns) &&
+    Array.isArray(initialSavedRef.current.batchData.rows) &&
+    initialSavedRef.current.batchData.columns.length > 0 &&
+    initialSavedRef.current.batchData.rows.length > 0
+      ? initialSavedRef.current.batchData
+      : INITIAL_BATCH_DATA;
+
+  const savedLayers =
+    Array.isArray(initialSavedRef.current?.layers) && initialSavedRef.current.layers.length > 0
+      ? initialSavedRef.current.layers
+      : INITIAL_LAYERS;
+
+  const [layout, setLayout] = useState<LayoutSettings>(
+    () => initialSavedRef.current?.layout ?? DEFAULT_LAYOUT
+  );
   const [background, setBackground] = useState<BackgroundAsset | null>(SAMPLE_BACKGROUND);
-  const [layers, setLayers] = useState<OverlayLayer[]>(() => cloneLayers(INITIAL_LAYERS));
-  const [history, setHistory] = useState<OverlayLayer[][]>(() => [cloneLayers(INITIAL_LAYERS)]);
+  const [layers, setLayers] = useState<OverlayLayer[]>(() => cloneLayers(savedLayers));
+  const [history, setHistory] = useState<OverlayLayer[][]>(() => [cloneLayers(savedLayers)]);
   const [historyIndex, setHistoryIndex] = useState<number>(0);
 
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>('layer-nama');
-  const [batchData, setBatchData] = useState<BatchDataset>(INITIAL_BATCH_DATA);
-  const [activeRowIndex, setActiveRowIndex] = useState<number>(0);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(
+    () => savedLayers[0]?.id ?? null
+  );
+  const [batchData, setBatchData] = useState<BatchDataset>(savedBatch);
+  const [activeRowIndex, setActiveRowIndex] = useState<number>(() => {
+    const savedIdx = initialSavedRef.current?.activeRowIndex ?? 0;
+    return Math.min(Math.max(0, savedIdx), Math.max(0, savedBatch.rows.length - 1));
+  });
   const [fonts, setFonts] = useState<FontOption[]>(BUILTIN_FONTS);
   const [savedPresets, setSavedPresets] = useState<SavedPreset[]>(() => loadSavedPresets());
 
@@ -111,16 +141,17 @@ export default function App() {
         tabs: Array.isArray(parsed.tabs) ? parsed.tabs : [],
         autoSync: parsed.autoSync ?? true,
         intervalSec: parsed.intervalSec ?? 10,
-        lastSyncedAt: null,
+        lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : null,
         lastError: null,
         isSyncing: false,
+        linkedEmail: typeof parsed.linkedEmail === 'string' ? parsed.linkedEmail : null,
       };
     } catch {
       return null;
     }
   });
 
-  const lastDatasetHashRef = useRef<string>(serializeDatasetHash(INITIAL_BATCH_DATA));
+  const lastDatasetHashRef = useRef<string>(serializeDatasetHash(savedBatch));
   const sheetSyncRef = useRef<SheetSyncConfig | null>(sheetSync);
   sheetSyncRef.current = sheetSync;
   const tokenRef = useRef<string | null>(googleToken);
@@ -481,9 +512,11 @@ export default function App() {
             .replace(/[-_]+/g, ' ')
             .trim();
           const buffer = await file.arrayBuffer();
+          const bufferCopy = buffer.slice(0);
           const face = new FontFace(cleanFamily, buffer);
           const loaded = await face.load();
           document.fonts.add(loaded);
+          void saveCustomFont(cleanFamily, bufferCopy);
 
           setFonts((prev) => {
             const exists = prev.some((f) => f.family.toLowerCase() === cleanFamily.toLowerCase());
@@ -558,6 +591,63 @@ export default function App() {
     [savedPresets, notify]
   );
 
+  const bgHydratedRef = useRef(false);
+
+  // Restore uploaded blank image/PDF and custom fonts from IndexedDB on boot
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const savedBg = await loadBackgroundAsset();
+      if (active && savedBg) {
+        setBackground(savedBg);
+      }
+      bgHydratedRef.current = true;
+      const savedFonts = await loadAllCustomFonts();
+      if (active && savedFonts.length > 0) {
+        const added: FontOption[] = [];
+        for (const item of savedFonts) {
+          try {
+            const face = new FontFace(item.family, item.buffer.slice(0));
+            const loaded = await face.load();
+            document.fonts.add(loaded);
+            added.push({ family: item.family, label: item.family, source: 'uploaded' });
+          } catch {
+            // Skip unreadable font entry
+          }
+        }
+        if (active && added.length > 0) {
+          setFonts((prev) => {
+            const existing = new Set(prev.map((f) => f.family.toLowerCase()));
+            const uniqueNew = added.filter((a) => !existing.has(a.family.toLowerCase()));
+            return uniqueNew.length > 0 ? [...uniqueNew, ...prev] : prev;
+          });
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist workspace (layout, layers, batch data, active row) with light debounce
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      savePersistedWorkspace({
+        layout,
+        layers,
+        batchData,
+        activeRowIndex,
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [layout, layers, batchData, activeRowIndex]);
+
+  // Persist uploaded blank background in IndexedDB (only after initial load completes)
+  useEffect(() => {
+    if (!bgHydratedRef.current) return;
+    void saveBackgroundAsset(background);
+  }, [background]);
+
   // Persist non-secret Google Sheets metadata (never OAuth tokens)
   useEffect(() => {
     try {
@@ -574,6 +664,8 @@ export default function App() {
             tabs: sheetSync.tabs,
             autoSync: sheetSync.autoSync,
             intervalSec: sheetSync.intervalSec,
+            lastSyncedAt: sheetSync.lastSyncedAt,
+            linkedEmail: sheetSync.linkedEmail ?? null,
           })
         );
       }
@@ -588,6 +680,8 @@ export default function App() {
     sheetSync?.tabs,
     sheetSync?.autoSync,
     sheetSync?.intervalSec,
+    sheetSync?.lastSyncedAt,
+    sheetSync?.linkedEmail,
   ]);
 
   // Initialize Firebase Auth listener (token stays strictly in memory)
@@ -676,6 +770,9 @@ export default function App() {
       const result = await signInWithGoogleSheets();
       setGoogleUser(result.user);
       setGoogleToken(result.accessToken);
+      setSheetSync((prev) =>
+        prev ? { ...prev, linkedEmail: result.user.email ?? prev.linkedEmail } : prev
+      );
       notify(`Terhubung sebagai ${result.user.email ?? 'Akun Google'}.`, 'success');
 
       // Auto-refresh previously linked spreadsheet after signing back in
@@ -729,6 +826,7 @@ export default function App() {
           lastSyncedAt: null,
           lastError: null,
           isSyncing: true,
+          linkedEmail: googleUser?.email ?? sheetSyncRef.current?.linkedEmail ?? null,
         };
         setSheetSync(nextConfig);
         await pullSheetData(spreadsheetId, firstTab, token, false);

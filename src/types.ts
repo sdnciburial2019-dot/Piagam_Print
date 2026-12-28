@@ -105,6 +105,7 @@ export interface SheetSyncConfig {
   lastSyncedAt: string | null;
   lastError: string | null;
   isSyncing: boolean;
+  linkedEmail?: string | null;
 }
 
 export interface FontOption {

@@ -214,24 +214,77 @@ export function BatchDataModal({
         {/* Google Sheets Live Sync Section */}
         <div className="px-5 py-3.5 border-b border-slate-400/15 bg-slate-900/45 space-y-3">
           {!isSignedIn ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-white">
-                  Sinkronisasi Otomatis Google Sheets
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Masuk dengan Google (akses baca-saja) agar perubahan di spreadsheet langsung memperbarui data piagam otomatis.
-                </p>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white">
+                    {sheetSync
+                      ? 'Koneksi Google Sheets Tersimpan'
+                      : 'Sinkronisasi Otomatis Google Sheets'}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {sheetSync
+                      ? 'Data spreadsheet terakhir tetap tersimpan. Masuk ulang dengan Google untuk melanjutkan sinkron otomatis.'
+                      : 'Masuk dengan Google (akses baca-saja) agar perubahan di spreadsheet langsung memperbarui data piagam otomatis.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onGoogleSignIn}
+                  disabled={isSigningIn}
+                  className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 shadow-sm text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                >
+                  <GoogleMarkIcon />
+                  <span>{isSigningIn ? 'Menghubungkan...' : 'Sign in with Google'}</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onGoogleSignIn}
-                disabled={isSigningIn}
-                className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 shadow-sm text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
-              >
-                <GoogleMarkIcon />
-                <span>{isSigningIn ? 'Menghubungkan...' : 'Sign in with Google'}</span>
-              </button>
+
+              {sheetSync && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-950/55 border border-slate-400/15 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0 text-slate-200">
+                    <Link2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="font-semibold truncate max-w-[220px]">
+                      {sheetSync.spreadsheetTitle}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-600">
+                      ·
+                    </span>
+                    <span className="font-mono text-cyan-200">{sheetSync.sheetTitle}</span>
+                    {sheetSync.linkedEmail && (
+                      <>
+                        <span aria-hidden="true" className="text-slate-600">
+                          ·
+                        </span>
+                        <span className="text-slate-400 truncate max-w-[180px]">
+                          {sheetSync.linkedEmail}
+                        </span>
+                      </>
+                    )}
+                    {sheetSync.lastSyncedAt && (
+                      <>
+                        <span aria-hidden="true" className="text-slate-600">
+                          ·
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-400">
+                          Sinkron terakhir {sheetSync.lastSyncedAt}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDisconnectSpreadsheet();
+                      setSheetUrlInput('');
+                    }}
+                    title="Putuskan koneksi spreadsheet"
+                    className="text-slate-400 hover:text-rose-300 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Unlink className="w-3 h-3" />
+                    <span>Putuskan</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5">

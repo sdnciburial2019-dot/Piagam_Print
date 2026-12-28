@@ -250,7 +250,7 @@ export function CanvasStage({
               </span>
             </>
           )}
-          {sheetSync && isSheetAuthed && (
+          {sheetSync && (
             <>
               <span aria-hidden="true" className="text-slate-600">
                 ·
@@ -258,14 +258,26 @@ export function CanvasStage({
               <button
                 type="button"
                 onClick={onOpenBatchData}
-                className="flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap font-mono tabular-nums"
-                title={`Sinkron Google Sheets: ${sheetSync.spreadsheetTitle}`}
+                className={`flex items-center gap-1.5 transition-colors whitespace-nowrap font-mono tabular-nums ${
+                  isSheetAuthed
+                    ? 'text-emerald-300 hover:text-emerald-200'
+                    : 'text-amber-300 hover:text-amber-200'
+                }`}
+                title={
+                  isSheetAuthed
+                    ? `Sinkron Google Sheets: ${sheetSync.spreadsheetTitle}`
+                    : `Spreadsheet tersimpan (${sheetSync.spreadsheetTitle}). Klik untuk menyambungkan ulang sinkron otomatis.`
+                }
               >
                 <RefreshCw
-                  className={`w-3 h-3 ${sheetSync.isSyncing ? 'animate-spin' : ''}`}
+                  className={`w-3 h-3 ${isSheetAuthed && sheetSync.isSyncing ? 'animate-spin' : ''}`}
                 />
                 <span>
-                  {sheetSync.lastSyncedAt ? `Sheets ${sheetSync.lastSyncedAt}` : 'Sheets aktif'}
+                  {isSheetAuthed
+                    ? sheetSync.lastSyncedAt
+                      ? `Sheets ${sheetSync.lastSyncedAt}`
+                      : 'Sheets aktif'
+                    : 'Sheets · sambungkan ulang'}
                 </span>
               </button>
             </>
