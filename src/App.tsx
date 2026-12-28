@@ -35,6 +35,7 @@ import { loadSavedPresets, savePresetsToStorage } from './utils/storage';
 import {
   clearCachedSheetsToken,
   initGoogleAuth,
+  resumeGoogleSheetsAccess,
   signInWithGoogleSheets,
   signOutGoogleSheets,
 } from './utils/googleAuth';
@@ -718,12 +719,22 @@ export default function App() {
     sheetSync?.linkedEmail,
   ]);
 
-  // Initialize Firebase Auth listener (token stays strictly in memory)
+  // Initialize Firebase Auth listener (keeps user session connected across reload;
+  // OAuth access token stays strictly in memory and auto-renews via GIS when possible)
   useEffect(() => {
     return initGoogleAuth(
       (user, accessToken) => {
         setGoogleUser(user);
         setGoogleToken(accessToken);
+        if (accessToken) {
+          setSheetSync((prev) =>
+            prev ? { ...prev, linkedEmail: user.email ?? prev.linkedEmail } : prev
+          );
+          const saved = sheetSyncRef.current;
+          if (saved?.spreadsheetId && saved.sheetTitle && saved.autoSync) {
+            void pullSheetData(saved.spreadsheetId, saved.sheetTitle, accessToken, true);
+          }
+        }
       },
       () => {
         setGoogleUser(null);
@@ -826,6 +837,33 @@ export default function App() {
     }
   }, [notify, pullSheetData]);
 
+  const handleResumeGoogleAccess = useCallback(async () => {
+    setIsGoogleSigningIn(true);
+    try {
+      const result = await resumeGoogleSheetsAccess();
+      setGoogleUser(result.user);
+      setGoogleToken(result.accessToken);
+      setSheetSync((prev) =>
+        prev ? { ...prev, linkedEmail: result.user.email ?? prev.linkedEmail } : prev
+      );
+      const saved = sheetSyncRef.current;
+      if (saved?.spreadsheetId && saved.sheetTitle) {
+        await pullSheetData(saved.spreadsheetId, saved.sheetTitle, result.accessToken, false);
+      } else {
+        notify(`Koneksi Google (${result.user.email ?? 'Akun Google'}) aktif kembali.`, 'success');
+      }
+    } catch (err) {
+      notify(
+        err instanceof Error
+          ? err.message
+          : 'Gagal melanjutkan koneksi Google. Silakan coba lagi.',
+        'warning'
+      );
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  }, [notify, pullSheetData]);
+
   const handleGoogleSignOut = useCallback(async () => {
     await signOutGoogleSheets();
     setGoogleUser(null);
@@ -835,7 +873,18 @@ export default function App() {
 
   const handleConnectSpreadsheet = useCallback(
     async (urlOrId: string) => {
-      const token = tokenRef.current;
+      let token = tokenRef.current;
+      if (!token && googleUser) {
+        try {
+          const renewed = await resumeGoogleSheetsAccess();
+          token = renewed.accessToken;
+          setGoogleUser(renewed.user);
+          setGoogleToken(renewed.accessToken);
+        } catch {
+          notify('Silakan klik "Aktifkan Izin Sinkron" terlebih dahulu.', 'warning');
+          return;
+        }
+      }
       if (!token) {
         notify('Silakan masuk dengan Google terlebih dahulu.', 'warning');
         return;
@@ -1194,6 +1243,7 @@ export default function App() {
           }}
           onSelectRow={setActiveRowIndex}
           onGoogleSignIn={handleGoogleSignIn}
+          onResumeGoogleAccess={handleResumeGoogleAccess}
           onGoogleSignOut={handleGoogleSignOut}
           onConnectSpreadsheet={handleConnectSpreadsheet}
           onSelectSheetTab={handleSelectSheetTab}

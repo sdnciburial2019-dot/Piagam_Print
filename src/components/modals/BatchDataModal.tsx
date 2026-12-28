@@ -25,6 +25,7 @@ interface BatchDataModalProps {
   onChangeDataset: (next: BatchDataset) => void;
   onSelectRow: (index: number) => void;
   onGoogleSignIn: () => void;
+  onResumeGoogleAccess: () => void;
   onGoogleSignOut: () => void;
   onConnectSpreadsheet: (urlOrId: string) => Promise<void>;
   onSelectSheetTab: (sheetTitle: string) => Promise<void>;
@@ -46,6 +47,7 @@ export function BatchDataModal({
   onChangeDataset,
   onSelectRow,
   onGoogleSignIn,
+  onResumeGoogleAccess,
   onGoogleSignOut,
   onConnectSpreadsheet,
   onSelectSheetTab,
@@ -139,7 +141,8 @@ export function BatchDataModal({
     }
   };
 
-  const isSignedIn = Boolean(googleUser && googleToken);
+  const isSignedIn = Boolean(googleUser);
+  const hasLiveToken = Boolean(googleToken);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md no-print">
@@ -303,14 +306,26 @@ export function BatchDataModal({
                   </span>
                   <span className="text-slate-300 truncate">{googleUser?.email}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={onGoogleSignOut}
-                  className="text-[11px] text-slate-400 hover:text-rose-300 flex items-center gap-1 transition-colors whitespace-nowrap"
-                >
-                  <LogOut className="w-3 h-3" />
-                  <span>Keluar</span>
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  {!hasLiveToken && (
+                    <button
+                      type="button"
+                      onClick={onResumeGoogleAccess}
+                      disabled={isSigningIn}
+                      className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap disabled:opacity-50"
+                    >
+                      {isSigningIn ? 'Mengaktifkan...' : 'Aktifkan Izin Sinkron'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onGoogleSignOut}
+                    className="text-[11px] text-slate-400 hover:text-rose-300 flex items-center gap-1 transition-colors whitespace-nowrap"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>Keluar</span>
+                  </button>
+                </div>
               </div>
 
               {/* URL / ID Input Row */}
@@ -395,15 +410,15 @@ export function BatchDataModal({
                     )}
                     <button
                       type="button"
-                      onClick={onSyncNow}
-                      disabled={sheetSync.isSyncing}
-                      title="Sinkronkan sekarang"
+                      onClick={hasLiveToken ? onSyncNow : onResumeGoogleAccess}
+                      disabled={sheetSync.isSyncing || isSigningIn}
+                      title={hasLiveToken ? 'Sinkronkan sekarang' : 'Lanjutkan sinkronisasi Google Sheets'}
                       className="clay-btn px-2.5 py-1 rounded-lg text-[11px] text-cyan-200 flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
                     >
                       <RefreshCw
                         className={`w-3 h-3 ${sheetSync.isSyncing ? 'animate-spin' : ''}`}
                       />
-                      <span>Sinkron</span>
+                      <span>{hasLiveToken ? 'Sinkron' : 'Aktifkan Sinkron'}</span>
                     </button>
                     <button
                       type="button"
